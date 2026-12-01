@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slime Lab Math</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: slime on a lab bench at the top, question card under it, score marker fixed down the right-hand side. */
+:root{
+  --bg:#e6f6fb;
+  --bench:#bfe4ef;
+  --panel:#ffffff;
+  --ink:#1c2740;
+  --muted:#5b6b85;
+  --line:#c7dde8;
+  --good:#2f9e1f;
+  --good-soft:#dff6d2;
+  --bad:#d93a86;
+  --bad-soft:#ffe1ef;
+  --accent:#6b3fd6;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.4}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.1}
+.app{max-width:1040px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;min-height:100%}
+.main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top h1{font-size:34px;color:var(--accent)}
+.top .tools{display:flex;gap:8px}
+.ghost{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px}
+.stage{position:relative;background:linear-gradient(#f6fcff 0 72%,var(--bench) 72% 100%);border:2px solid var(--line);border-radius:22px;overflow:hidden}
+canvas{display:block;width:100%;height:250px;touch-action:manipulation;cursor:pointer}
+.badge{position:absolute;left:12px;top:10px;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:3px 12px;font-weight:800;font-size:14px}
+.toast{position:absolute;right:12px;top:10px;background:var(--accent);color:#fff;border-radius:999px;padding:4px 14px;font-weight:800;font-size:15px;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:none}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:18px}
+.card h2{font-size:26px;margin-bottom:6px}
+.sub{color:var(--muted);margin:0 0 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.label{font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.chip{background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;font-size:16px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 2px var(--line)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 4px var(--ink)}
+.go{background:var(--good);color:#fff;border:0;border-radius:16px;padding:12px 26px;font-family:var(--display);font-size:24px;font-weight:800;box-shadow:0 4px 0 #1f7412}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #1f7412}
+.go.alt{background:var(--accent);box-shadow:0 4px 0 #46259a}
+.qmeta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-weight:800;font-size:14px;margin-bottom:6px}
+.story{background:var(--bg);border-radius:12px;padding:8px 12px;font-size:16px;margin:0 0 10px}
+.q{font-family:var(--display);font-size:25px;font-weight:600;line-height:1.2;margin:0 0 14px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums;min-height:58px}
+.opt .k{flex:none;width:30px;height:30px;border-radius:50%;background:var(--panel);border:2px solid var(--line);display:grid;place-items:center;font-size:15px;font-weight:800}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt:disabled{cursor:default;opacity:.6}
+.opt.right{background:var(--good-soft);border-color:var(--good);opacity:1}
+.opt.wrong{background:var(--bad-soft);border-color:var(--bad);opacity:1}
+.after{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;min-height:52px;flex-wrap:wrap}
+.fb{font-weight:800;font-size:19px;margin:0}
+.fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
+.rail{background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:14px 12px;align-self:start;position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.tally{border-radius:16px;padding:8px 4px}
+.tally.g{background:var(--good-soft);color:var(--good)}
+.tally.b{background:var(--bad-soft);color:var(--bad)}
+.tally .n{font-family:var(--display);font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.tally .t{font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;justify-items:center}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.dot.g{background:var(--good);border-color:var(--good)}
+.dot.b{background:var(--bad);border-color:var(--bad)}
+.dot.now{border-color:var(--ink)}
+.streak{font-weight:800;font-size:14px;color:var(--muted)}
+.big{font-family:var(--display);font-size:54px;font-weight:800;color:var(--accent);line-height:1;margin:6px 0}
+.hide{display:none!important}
+@media (max-width:720px){
+  .app{grid-template-columns:1fr}
+  .rail{position:static;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;order:-1;padding:10px}
+  .tally{padding:4px 14px}.tally .n{font-size:30px}
+  .dots{grid-template-columns:repeat(10,1fr);width:100%}
+  .opts{grid-template-columns:1fr}
+  canvas{height:200px}
+  .q{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="main">
+    <div class="top">
+      <h1>Slime Lab Math</h1>
+      <div class="tools">
+        <button class="ghost" id="soundBtn" type="button">Sound: on</button>
+        <button class="ghost hide" id="quitBtn" type="button">Start over</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="cv" aria-label="Your slime. Tap it to poke it."></canvas>
+      <div class="badge" id="badge">Tap the slime to poke it</div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+
+    <!-- Setup -->
+    <div class="card" id="setup">
+      <h2>Grow your slime</h2>
+      <p class="sub">You get 20 questions, picked at random each time. Every right answer adds a squirt of slime. Get 3 right in a row to earn a mix-in.</p>
+      <p class="label">Slime colour</p>
+      <div class="row" id="colors"></div>
+      <button class="go" id="startBtn" type="button">Start mixing</button>
+    </div>
+
+    <!-- Question -->
+    <div class="card hide" id="play">
+      <div class="qmeta"><span id="qnum"></span><span id="qtopic"></span></div>
+      <p class="story hide" id="story"></p>
+      <p class="q" id="qtext"></p>
+      <div class="opts" id="opts"></div>
+      <div class="after">
+        <p class="fb" id="fb" role="status"></p>
+        <button class="go alt hide" id="nextBtn" type="button">Next</button>
+      </div>
+    </div>
+
+    <!-- End -->
+    <div class="card hide" id="end">
+      <h2 id="endTitle"></h2>
+      <div class="big" id="endScore"></div>
+      <p class="sub" id="endLine"></p>
+      <div class="row">
+        <button class="go" id="againBtn" type="button">Make a new slime</button>
+        <button class="go alt hide" id="retryBtn" type="button">Retry the ones I missed</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="rail" aria-label="Score">
+    <div class="tally g"><div class="n" id="nRight">0</div><div class="t">Right</div></div>
+    <div class="tally b"><div class="n" id="nWrong">0</div><div class="t">Wrong</div></div>
+    <div class="dots" id="dots"></div>
+    <div class="streak" id="streak">Streak: 0</div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const TOPICS=["Everything","Place value","Comparing","Rounding","Estimating","Standard algorithm","Mental math","Find the mistake","Word problems"];
+const STORY="A class read 2,185 pages on Monday and 1,765 pages on Tuesday. On Wednesday they read 980 fewer pages than the total for Monday and Tuesday.";
+// [topic, question, options, index of correct option, needs story]
+const QS=[
+[1,"What is 6,208 in expanded form?",["6,000 + 200 + 80","6,000 + 200 + 8","600 + 20 + 8","6,000 + 20 + 8"],1],
+[1,"What is 6,208 in word form?",["six thousand twenty-eight","six thousand two hundred eighty","six thousand two hundred eight","sixty-two thousand eight"],2],
+[1,"What is 34 hundreds and 58 ones in standard form?",["3,458","34,058","3,485","392"],0],
+[1,"What is 4 thousands, 15 hundreds and 9 tens in standard form?",["4,159","4,590","5,509","5,590"],3],
+[1,"What is 572 tens in standard form?",["572","5,720","57,200","5,072"],1],
+[1,"What is 1,343 in word form?",["one thousand three hundred forty-three","one thousand four hundred thirty-three","one thousand three hundred thirty-four","thirteen thousand forty-three"],0],
+[1,"What is 1,343 in expanded form?",["1,000 + 300 + 4 + 3","1,000 + 30 + 40 + 3","1,000 + 300 + 40 + 3","100 + 300 + 40 + 3"],2],
+[1,"Which is an equivalent expanded form of 1,343?",["12 hundreds + 43 ones","13 hundreds + 34 ones","1 thousand + 33 tens + 3 ones","13 hundreds + 4 tens + 3 ones"],3],
+[1,"In 6,208, what is the value of the digit 2?",["2","20","200","2,000"],2],
+[1,"In 5,495, which digit is in the tens place?",["4","5","9","0"],2],
+[1,"What is 7,000 + 400 + 6 in standard form?",["7,460","746","7,046","7,406"],3],
+[1,"Which number is “three thousand fifty-nine”?",["3,509","3,059","3,590","30,059"],1],
+[1,"What is 48 hundreds and 7 tens in standard form?",["4,870","4,807","487","48,070"],0],
+[1,"What is 2 thousands, 13 hundreds and 5 ones in standard form?",["2,135","3,350","3,305","2,305"],2],
+[1,"What is 309 tens in standard form?",["309","3,009","30,900","3,090"],3],
+[1,"What does the zero in 6,208 tell us?",["There are no thousands","There are no tens","There are no hundreds","There are no ones"],1],
+[1,"How many hundreds are in 2,500?",["25","250","5","2"],0],
+[1,"Which shows 4,072 in expanded form?",["4,000 + 700 + 2","4,000 + 70 + 2","400 + 70 + 2","4,000 + 7 + 2"],1],
+[1,"What is 9 thousands, 0 hundreds, 14 tens and 6 ones in standard form?",["9,014","9,416","9,146","9,160"],2],
+[1,"Which number has a 7 in the hundreds place?",["7,321","3,217","2,173","1,732"],3],
+[2,"Which shows 3,458, 5,590 and 5,720 in order from least to greatest?",["5,720 < 5,590 < 3,458","3,458 < 5,720 < 5,590","3,458 < 5,590 < 5,720","5,590 < 3,458 < 5,720"],2],
+[2,"Which symbol makes this true? 5,590 ___ 5,720",[">","<","=","+"],1],
+[2,"Which number is the greatest?",["4,989","5,012","4,998","5,102"],3],
+[2,"Which number is the least?",["3,627","3,726","3,672","3,762"],0],
+[2,"Which shows 1,343, 1,434 and 1,334 in order from greatest to least?",["1,434, 1,343, 1,334","1,343, 1,434, 1,334","1,334, 1,343, 1,434","1,434, 1,334, 1,343"],0],
+[2,"Which statement is true?",["6,208 > 6,280","6,208 = 6,280","6,208 < 6,280","6,280 < 6,208"],2],
+[2,"Which number is between 5,590 and 5,720?",["5,509","5,750","5,580","5,699"],3],
+[2,"When you compare 3,762 and 3,726, which place is the first one where the digits are different?",["thousands","hundreds","tens","ones"],2],
+[2,"Which statement is true?",["34 hundreds > 572 tens","34 hundreds < 572 tens","34 hundreds = 572 tens","They cannot be compared"],1],
+[2,"Which shows 2,878, 2,788 and 2,887 in order from least to greatest?",["2,887, 2,878, 2,788","2,788, 2,878, 2,887","2,788, 2,887, 2,878","2,878, 2,788, 2,887"],1],
+[3,"What is 3,762 rounded to the nearest 10?",["3,770","3,760","3,800","3,700"],1],
+[3,"What is 3,762 rounded to the nearest 100?",["3,700","3,760","4,000","3,800"],3],
+[3,"What is 3,762 rounded to the nearest 1,000?",["4,000","3,000","3,800","3,700"],0],
+[3,"What is 5,495 rounded to the nearest 10?",["5,490","5,400","5,500","5,000"],2],
+[3,"What is 5,495 rounded to the nearest 100?",["5,400","5,500","5,490","6,000"],1],
+[3,"What is 5,495 rounded to the nearest 1,000?",["6,000","5,500","5,400","5,000"],3],
+[3,"When you round to the nearest hundred, which digit tells you whether to round up or down?",["the ones digit","the tens digit","the hundreds digit","the thousands digit"],1],
+[3,"What is 6,208 rounded to the nearest 100?",["6,200","6,300","6,210","6,000"],0],
+[3,"What is 1,343 rounded to the nearest 10?",["1,350","1,300","1,340","1,400"],2],
+[3,"What is 2,878 rounded to the nearest 100?",["2,800","2,880","3,000","2,900"],3],
+[3,"What is 1,115 rounded to the nearest 100?",["1,100","1,200","1,120","1,000"],0],
+[3,"Which number rounds to 4,000 when rounded to the nearest 1,000?",["3,499","4,500","3,512","4,620"],2],
+[3,"Which number rounds to 3,800 when rounded to the nearest 100?",["3,749","3,850","3,861","3,751"],3],
+[3,"What is 4,260 rounded to the nearest 1,000?",["4,300","4,000","5,000","4,200"],1],
+[3,"A number rounded to the nearest 10 is 3,570. Which number could it be?",["3,575","3,564","3,567","3,576"],2],
+[4,"Estimate 2,878 + 1,115 by rounding each number to the nearest hundred.",["3,900","4,000","4,100","3,000"],1],
+[4,"To estimate 2,878 + 1,115 by rounding to the nearest hundred, which numbers should you add?",["2,800 + 1,100","2,900 + 1,200","3,000 + 1,000","2,900 + 1,100"],3],
+[4,"Estimate 3,857 + 276 by rounding each number to the nearest hundred.",["4,200","4,100","4,000","4,300"],0],
+[4,"Estimate 5,564 − 742 by rounding each number to the nearest hundred.",["4,800","5,000","4,900","4,700"],2],
+[4,"Estimate 4,260 − 865 by rounding each number to the nearest hundred.",["3,300","3,500","3,200","3,400"],3],
+[4,"Estimate 2,185 + 1,765 by rounding each number to the nearest thousand.",["3,000","4,000","5,000","3,900"],1],
+[4,"A student calculated 2,878 + 1,115 = 3,993. Her estimate was 4,000. Is her answer reasonable?",["Yes, because 3,993 is close to 4,000","No, because 3,993 is much too small","No, because 3,993 is much too big","You cannot tell from an estimate"],0],
+[4,"Estimate 3,215 + 428 by rounding each number to the nearest hundred.",["3,500","3,700","3,600","3,650"],2],
+[5,"What is 3,857 + 276?",["4,033","4,123","4,133","3,133"],2],
+[5,"In 3,857 + 276, the ones add up to 7 + 6 = 13. What do you do next?",["Write 13 in the ones place","Write 3 in the ones place and regroup 1 ten","Write 1 in the ones place and regroup 3 tens","Write 0 in the ones place"],1],
+[5,"What is 5,564 − 742?",["4,822","5,822","4,862","4,922"],0],
+[5,"In 5,564 − 742, which place needs regrouping?",["ones","tens","hundreds","none"],2],
+[5,"In 5,564 − 742, after you regroup 1 thousand, how many hundreds do you subtract from?",["5","6","14","15"],3],
+[5,"What is 2,878 + 1,115?",["3,983","3,993","4,003","3,893"],1],
+[5,"What is 4,260 − 865?",["3,405","3,495","4,605","3,395"],3],
+[5,"What is 3,567 + 224?",["3,791","3,781","3,801","3,691"],0],
+[5,"What is 2,998 + 435?",["3,333","3,423","3,433","3,443"],2],
+[5,"What is 3,215 + 428?",["3,633","3,643","3,653","3,743"],1],
+[5,"What is 4,500 − 999?",["3,499","3,511","3,601","3,501"],3],
+[5,"What is 6,208 − 1,343?",["4,865","4,965","5,135","4,875"],0],
+[5,"What is 5,495 + 3,762?",["9,157","8,257","9,257","9,247"],2],
+[5,"When you set up the standard algorithm, what is most important?",["Put the larger number on the bottom","Line up the digits by place value","Start with the thousands","Write the numbers side by side"],1],
+[5,"What is 5,720 − 3,458?",["2,272","2,362","2,338","2,262"],3],
+[6,"To solve 3,567 + 224 with the DECOMPOSE strategy, how do you break up 224?",["200 + 20 + 4","20 + 20 + 4","200 + 40 + 2","2 + 2 + 4"],0],
+[6,"Decompose, step 1: 3,567 + 200 = 3,767. Step 2: what is 3,767 + 20?",["3,769","3,967","3,787","3,777"],2],
+[6,"Decompose, step 3: what is 3,787 + 4?",["3,790","3,791","3,781","3,801"],1],
+[6,"To solve 2,998 + 435 with the BALANCE strategy, you move 2 from 435 to 2,998. What is the new question?",["3,000 + 437","2,996 + 437","3,000 + 435","3,000 + 433"],3],
+[6,"Why does the balance strategy work?",["Taking an amount from one addend and giving it to the other keeps the sum the same","Making both addends bigger keeps the sum the same","Rounding both addends always gives the exact sum","Adding in a different order makes the sum bigger"],0],
+[6,"What is 3,000 + 433?",["3,343","3,433","3,435","3,437"],1],
+[6,"Which shows the balance strategy for 1,997 + 256?",["2,000 + 256","2,000 + 259","2,000 + 253","1,994 + 253"],2],
+[6,"To solve 4,260 − 865 with the CONSTANT DIFFERENCE strategy, you add 35 to both numbers. What is the new question?",["4,295 − 830","4,225 − 900","4,260 − 900","4,295 − 900"],3],
+[6,"What is the rule for the constant difference strategy?",["Change both numbers by the same amount in the same direction","Add to one number and subtract from the other","Only change the number being subtracted","Round both numbers to the nearest thousand"],0],
+[6,"What is 4,295 − 900?",["3,295","3,495","3,395","3,405"],2],
+[6,"Which question has the same answer as 3,002 − 1,998?",["3,000 − 2,000","3,004 − 2,000","3,004 − 1,996","3,002 − 2,000"],1],
+[6,"Which strategy matches this hint? “Move the same amount from one addend to the other.”",["Decompose","Constant difference","Standard algorithm","Balance"],3],
+[6,"On an open number line for 3,215 + 428, you start at 3,215 and jump +400. Where do you land?",["3,615","3,255","3,619","3,515"],0],
+[6,"On the number line, from 3,615 you jump +20. Where do you land?",["3,617","3,815","3,645","3,635"],3],
+[6,"On the number line, from 3,635 you jump +8. Where do you land?",["3,642","3,643","3,653","3,633"],1],
+[6,"Which set of jumps adds 428 on an open number line?",["+4, +2, +8","+400, +200, +8","+400, +20, +8","+40, +20, +8"],2],
+[6,"Which shows the balance strategy for 5,999 + 347?",["6,000 + 346","6,000 + 348","6,000 + 347","5,998 + 346"],0],
+[6,"Use decompose to solve 2,431 + 352.",["2,773","2,883","2,793","2,783"],3],
+[7,"A student solved 4,500 − 999 like this: 4,500 − 1,000 − 1 = 3,499. What is her mistake?",["She should have subtracted 100, not 1,000","She subtracted the extra 1 when she should have added it back","She should have added 1,000","There is no mistake"],1],
+[7,"Which is the correct calculation for 4,500 − 999?",["4,500 − 1,000 + 1 = 3,501","4,500 − 1,000 − 1 = 3,499","4,500 − 1,000 + 1 = 3,499","4,500 + 1,000 − 1 = 5,499"],0],
+[7,"To solve 4,500 − 999, why do you add 1 back after subtracting 1,000?",["Because 1,000 is 1 less than 999","Because you always add after you subtract","Because subtracting 1,000 takes away 1 more than 999, so you give 1 back","Because the answer has to be an odd number"],2],
+[7,"A student solved 3,857 + 276 and got 3,023. What is the mistake?",["The student subtracted","The student lined up the digits incorrectly","The student rounded the numbers first","The student forgot to add the regrouped digits"],3],
+[7,"A student rounded 5,495 to the nearest hundred and got 5,400. What is the mistake?",["The tens digit is 9, so the number rounds up to 5,500","The answer should be 5,000","The answer should be 5,490","There is no mistake"],0],
+[7,"A student wrote that 572 tens is 572. What is the mistake?",["The answer should be 57","There is no mistake","572 tens means 572 groups of 10, which is 5,720","The answer should be 57,200"],2],
+[8,"How many pages did the class read on Monday and Tuesday together?",["3,850","3,940","4,950","3,950"],3,1],
+[8,"Which equation shows how many pages the class read on Wednesday?",["2,185 + 1,765 + 980","(2,185 + 1,765) − 980","2,185 − 1,765 − 980","980 − (2,185 + 1,765)"],1,1],
+[8,"How many pages did the class read on Wednesday?",["2,970","3,070","2,870","4,930"],0,1],
+[8,"Round each number to the nearest thousand to estimate the Wednesday pages. What is the estimate?",["2,000","4,000","3,000","5,000"],2,1],
+[8,"Which is a complete sentence that answers “How many pages did they read on Wednesday?”",["2,970","The answer is pages.","They read on Wednesday.","The class read 2,970 pages on Wednesday."],3,1],
+[8,"How many pages did the class read on all three days together?",["6,820","6,920","5,920","6,930"],1,1],
+[8,"A school library has 4,260 books. Students have checked out 865 of them. How many books are left in the library?",["3,395","3,405","5,125","3,495"],0],
+[8,"Maya had 5,564 beads. She used 742 beads, then bought 276 more. How many beads does she have now?",["5,088","4,546","5,098","6,582"],2]
+];
+
+const COLORS=[
+ {n:"Lime",a:"#c4f65a",b:"#4fbf26"},
+ {n:"Bubblegum",a:"#ffb1dc",b:"#e8489a"},
+ {n:"Grape",a:"#d3b3ff",b:"#7f48e0"},
+ {n:"Ocean",a:"#9be8ff",b:"#2a9fd6"},
+ {n:"Tangerine",a:"#ffd08a",b:"#f07f1c"}
+];
+const MIXINS=[
+ {k:"glitter",label:"Glitter",adj:"Sparkly"},
+ {k:"beads",label:"Foam beads",adj:"Crunchy"},
+ {k:"stars",label:"Star confetti",adj:"Starry"},
+ {k:"hearts",label:"Heart confetti",adj:"Lovely"}
+];
+const LENS=[10,20,100];
+const $=id=>document.getElementById(id);
+const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function load(k,d){try{const v=localStorage.getItem("slimelab."+k);return v===null?d:JSON.parse(v);}catch(e){return d;}}
+function save(k,v){try{localStorage.setItem("slimelab."+k,JSON.stringify(v));}catch(e){}}
+
+const S={color:load("color",0),topic:0,len:20,sound:load("sound",true),
+ round:[],i:0,right:0,wrong:0,streak:0,results:[],missed:[],answered:false,playing:false,earned:[]};
+
+/* ---------- sound ---------- */
+let ac=null;
+function beep(freqs,dur,type){
+  if(!S.sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==="suspended")ac.resume();
+    let t=ac.currentTime;
+    freqs.forEach(f=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.02);t+=dur*0.8;
+    });
+  }catch(e){}
+}
+function squish(){
+  if(!S.sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==="suspended")ac.resume();
+    const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+    o.type="triangle";o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(90,t+0.16);
+    g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+0.2);
+  }catch(e){}
+}
+
+/* ---------- slime ---------- */
+const cv=$("cv"),cx=cv.getContext("2d");
+const slime={size:0.15,target:0.15,energy:0,mood:"calm",moodUntil:0,mix:[],drops:[],px:0.5,py:0.3,blink:0,nextBlink:2};
+let W=0,H=0;
+function fit(){
+  const r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);
+  W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);cx.setTransform(d,0,0,d,0,0);
+}
+window.addEventListener("resize",fit);
+function rnd(a,b){return a+Math.random()*(b-a);}
+function addMix(kind,count){
+  const pal=["#ffffff","#ffe45c","#ff7ab8","#7ad7ff","#b693ff","#ff9c4a"];
+  for(let i=0;i<count;i++){
+    const a=rnd(0,Math.PI*2),p=Math.sqrt(Math.random())*0.8;
+    let x=Math.cos(a)*p*1.15,y=Math.sin(a)*p;y=y>0?y*0.4:y*0.8;
+    slime.mix.push({k:kind,x:x,y:y,c:pal[(Math.random()*pal.length)|0],ph:rnd(0,6),s:rnd(0.7,1.2),r:rnd(0,6)});
+  }
+}
+function splash(n){
+  for(let i=0;i<n;i++)slime.drops.push({x:0,y:-0.4,vx:rnd(-2.2,2.2),vy:rnd(-3.4,-1.4),life:1,r:rnd(3,8)});
+}
+function star(x,y,r,pts,inner,rot){
+  cx.beginPath();
+  for(let i=0;i<pts*2;i++){const rr=i%2?r*inner:r,a=rot+i*Math.PI/pts;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}
+  cx.closePath();cx.fill();
+}
+function heart(x,y,r){
+  cx.beginPath();cx.moveTo(x,y+r*0.9);
+  cx.bezierCurveTo(x-r*1.4,y-r*0.2,x-r*0.6,y-r*1.2,x,y-r*0.4);
+  cx.bezierCurveTo(x+r*0.6,y-r*1.2,x+r*1.4,y-r*0.2,x,y+r*0.9);cx.fill();
+}
+let last=0;
+function frame(ms){
+  const t=ms/1000,dt=Math.min(0.05,t-last||0.016);last=t;
+  if(!W)fit();
+  cx.clearRect(0,0,W,H);
+  const floor=H*0.86;
+  slime.size+=(slime.target-slime.size)*Math.min(1,dt*4);
+  slime.energy*=Math.pow(0.08,dt);
+  const Rmin=30,Rmax=Math.max(Rmin+10,Math.min(W*0.3,(floor-14)/1.5));
+  const R=Rmin+(Rmax-Rmin)*slime.size;
+  const e=reduce?0:slime.energy,tt=reduce?0:t;
+  const sq=1-e*0.14*Math.sin(t*13);
+  const mx=W/2,my=floor-0.5*R;
+  // shadow
+  cx.fillStyle="rgba(28,39,64,.13)";cx.beginPath();cx.ellipse(mx,floor+2,R*1.36,R*0.16,0,0,Math.PI*2);cx.fill();
+  // body
+  const N=56,pts=[];
+  for(let i=0;i<N;i++){
+    const a=i/N*Math.PI*2;
+    const r=1+0.05*Math.sin(3*a+tt*1.7)+0.035*Math.sin(5*a-tt*1.3)+e*0.1*Math.sin(4*a+t*9);
+    let x=Math.cos(a)*r*1.3/Math.sqrt(sq),y=Math.sin(a)*r;
+    y=y>0?y*0.5:y*0.95*sq;
+    pts.push([mx+x*R,my+y*R]);
+  }
+  const col=COLORS[S.color];
+  const g=cx.createLinearGradient(0,my-R,0,floor);g.addColorStop(0,col.a);g.addColorStop(1,col.b);
+  cx.fillStyle=g;cx.beginPath();
+  for(let i=0;i<N;i++){
+    const p=pts[i],q=pts[(i+1)%N],m=[(p[0]+q[0])/2,(p[1]+q[1])/2];
+    if(i===0){const o=pts[N-1];cx.moveTo((o[0]+p[0])/2,(o[1]+p[1])/2);}
+    cx.quadraticCurveTo(p[0],p[1],m[0],m[1]);
+  }
+  cx.closePath();cx.fill();
+  cx.save();cx.clip();
+  // mix-ins
+  slime.mix.forEach(m=>{
+    const x=mx+m.x*R,y=my+m.y*R;
+    cx.fillStyle=m.c;
+    if(m.k==="glitter"){cx.globalAlpha=0.55+0.45*Math.sin(tt*4+m.ph);star(x,y,R*0.045*m.s+1.5,4,0.35,m.r);}
+    else if(m.k==="beads"){cx.globalAlpha=0.95;cx.beginPath();cx.arc(x,y,R*0.04*m.s+2,0,Math.PI*2);cx.fill();}
+    else if(m.k==="stars"){cx.globalAlpha=0.95;star(x,y,R*0.07*m.s+2,5,0.45,m.r);}
+    else{cx.globalAlpha=0.95;heart(x,y,R*0.06*m.s+2);}
+  });
+  cx.globalAlpha=1;
+  // shine
+  cx.fillStyle="rgba(255,255,255,.45)";cx.beginPath();cx.ellipse(mx-R*0.55,my-R*0.55*sq,R*0.3,R*0.12,-0.5,0,Math.PI*2);cx.fill();
+  cx.restore();
+  // face
+  if(t>slime.nextBlink){slime.blink=0.14;slime.nextBlink=t+rnd(2.5,5);}
+  slime.blink=Math.max(0,slime.blink-dt);
+  if(slime.mood!=="calm"&&t>slime.moodUntil)slime.mood="calm";
+  const ey=my-R*0.38*sq,ex=R*0.34,er=R*0.17+2;
+  const lookX=(slime.px-0.5)*2,lookY=(slime.py-0.4)*2;
+  [-1,1].forEach(s=>{
+    const x=mx+s*ex;
+    cx.fillStyle="#fff";cx.beginPath();cx.ellipse(x,ey,er,slime.blink>0?er*0.12:er,0,0,Math.PI*2);cx.fill();
+    if(slime.blink<=0){
+      cx.fillStyle="#1c2740";cx.beginPath();
+      cx.arc(x+Math.max(-1,Math.min(1,lookX))*er*0.35,ey+Math.max(-1,Math.min(1,lookY))*er*0.3+(slime.mood==="sad"?er*0.2:0),er*0.5,0,Math.PI*2);cx.fill();
+    }
+  });
+  cx.strokeStyle="#1c2740";cx.fillStyle="#1c2740";cx.lineWidth=Math.max(2.5,R*0.04);cx.lineCap="round";
+  const moy=my-R*0.05;
+  cx.beginPath();
+  if(slime.mood==="happy"){cx.arc(mx,moy-R*0.06,R*0.2,0.1*Math.PI,0.9*Math.PI);cx.closePath();cx.fill();}
+  else if(slime.mood==="sad"){cx.arc(mx,moy+R*0.2,R*0.16,1.2*Math.PI,1.8*Math.PI);cx.stroke();}
+  else{cx.arc(mx,moy-R*0.04,R*0.14,0.15*Math.PI,0.85*Math.PI);cx.stroke();}
+  // droplets
+  cx.fillStyle=col.b;
+  slime.drops=slime.drops.filter(d=>d.life>0);
+  slime.drops.forEach(d=>{
+    d.vy+=6*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.life-=dt*1.1;
+    const y=Math.min(floor,my+d.y*R);
+    cx.globalAlpha=Math.max(0,d.life);cx.beginPath();cx.arc(mx+d.x*R,y,d.r,0,Math.PI*2);cx.fill();
+  });
+  cx.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+cv.addEventListener("pointermove",ev=>{const r=cv.getBoundingClientRect();slime.px=(ev.clientX-r.left)/r.width;slime.py=(ev.clientY-r.top)/r.height;});
+cv.addEventListener("pointerdown",()=>{slime.energy=Math.min(1.4,slime.energy+0.9);squish();});
+
+/* ---------- UI ---------- */
+function chips(host,items,get,set,cls){
+  host.innerHTML="";
+  items.forEach((it,i)=>{
+    const b=document.createElement("button");b.type="button";b.className=cls||"chip";
+    if(cls==="sw"){b.style.background="linear-gradient("+it.a+","+it.b+")";b.setAttribute("aria-label",it.n);b.title=it.n;}
+    else b.textContent=it.label;
+    b.setAttribute("aria-pressed",String(get()===it.v));
+    b.addEventListener("click",()=>{set(it.v);[...host.children].forEach((c,j)=>c.setAttribute("aria-pressed",String(j===i)));});
+    host.appendChild(b);
+  });
+}
+function count(topic){return topic===0?QS.length:QS.filter(q=>q[0]===topic).length;}
+function buildSetup(){
+  chips($("colors"),COLORS.map((c,i)=>({v:i,a:c.a,b:c.b,n:c.n})),()=>S.color,v=>{S.color=v;save("color",v);},"sw");
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+function show(id){["setup","play","end"].forEach(x=>$(x).classList.toggle("hide",x!==id));}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2200);}
+
+function start(pool){
+  let qs=pool||QS.filter(q=>S.topic===0||q[0]===S.topic);
+  qs=shuffle(qs);if(!pool)qs=qs.slice(0,Math.min(S.len,qs.length));
+  S.round=qs;S.i=0;S.right=0;S.wrong=0;S.streak=0;S.results=[];S.missed=[];S.earned=[];S.playing=true;
+  slime.mix=[];slime.target=0.12;slime.mood="calm";
+  $("quitBtn").classList.remove("hide");
+  show("play");ask();
+}
+function rail(){
+  $("nRight").textContent=S.right;$("nWrong").textContent=S.wrong;
+  $("streak").textContent="Streak: "+S.streak;
+  const d=$("dots");d.innerHTML="";
+  S.round.forEach((q,i)=>{const s=document.createElement("span");s.className="dot"+(S.results[i]===true?" g":S.results[i]===false?" b":"")+(S.playing&&i===S.i?" now":"");d.appendChild(s);});
+  $("badge").textContent=S.playing?"Slime size: "+Math.round(100*S.right/Math.max(1,S.round.length))+"%":"Tap the slime to poke it";
+}
+function ask(){
+  const q=S.round[S.i];S.answered=false;
+  $("qnum").textContent="Question "+(S.i+1)+" of "+S.round.length;
+  $("qtopic").textContent=TOPICS[q[0]];
+  $("story").textContent=STORY;$("story").classList.toggle("hide",!q[4]);
+  $("qtext").textContent=q[1];
+  $("fb").textContent="";$("fb").className="fb";
+  $("nextBtn").classList.add("hide");
+  const order=shuffle([0,1,2,3]),host=$("opts");host.innerHTML="";
+  order.forEach((oi,pos)=>{
+    const b=document.createElement("button");b.type="button";b.className="opt";b.dataset.i=oi;
+    const k=document.createElement("span");k.className="k";k.textContent="ABCD"[pos];
+    const s=document.createElement("span");s.textContent=q[2][oi];
+    b.appendChild(k);b.appendChild(s);
+    b.addEventListener("click",()=>answer(oi));
+    host.appendChild(b);
+  });
+  rail();
+}
+const CHEERS=["Squish! That's right.","Correct. More slime!","Yes! Your slime is growing.","Right on. Squelch!","Nailed it."];
+function answer(oi){
+  if(S.answered)return;S.answered=true;
+  const q=S.round[S.i],ok=oi===q[3];
+  [...$("opts").children].forEach(b=>{
+    b.disabled=true;const i=Number(b.dataset.i);
+    if(i===q[3])b.classList.add("right");else if(i===oi)b.classList.add("wrong");
+  });
+  S.results[S.i]=ok;
+  const fb=$("fb");
+  if(ok){
+    S.right++;S.streak++;
+    slime.target=0.12+0.88*S.right/S.round.length;slime.energy=1.1;slime.mood="happy";slime.moodUntil=last+1.6;
+    splash(10);beep([523,784],0.13);
+    fb.textContent=CHEERS[(Math.random()*CHEERS.length)|0];fb.className="fb good";
+    if(S.streak%3===0){
+      const m=MIXINS[(S.streak/3-1)%MIXINS.length];
+      addMix(m.k,m.k==="glitter"?16:9);if(S.earned.indexOf(m)<0)S.earned.push(m);
+      toast(S.streak+" in a row! "+m.label+" added");beep([659,880,1047],0.12);
+    }
+  }else{
+    S.wrong++;S.streak=0;S.missed.push(q);
+    slime.energy=0.5;slime.mood="sad";slime.moodUntil=last+2.2;
+    beep([220,165],0.18,"triangle");
+    fb.textContent="Not this time. The right answer is "+q[2][q[3]]+".";fb.className="fb bad";
+  }
+  const last_=S.i===S.round.length-1;
+  $("nextBtn").textContent=last_?"See my slime":"Next";
+  $("nextBtn").classList.remove("hide");
+  rail();$("nextBtn").focus();
+}
+function next(){
+  if(!S.answered)return;
+  if(S.i<S.round.length-1){S.i++;ask();}else finish();
+}
+function finish(){
+  S.playing=false;
+  const n=S.round.length,pct=S.right/n;
+  const size=pct>=0.95?"Mega":pct>=0.8?"Giant":pct>=0.6?"Big":pct>=0.4?"Medium":"Baby";
+  const adj=S.earned.length?S.earned[S.earned.length-1].adj+" ":"";
+  $("endTitle").textContent="You made a "+size+" "+adj+COLORS[S.color].n+" Slime";
+  $("endScore").textContent=S.right+" out of "+n;
+  $("endLine").textContent=S.wrong===0?"A perfect batch. Every answer was right.":
+    "You missed "+S.wrong+". Retry them to practise the tricky ones.";
+  $("retryBtn").classList.toggle("hide",S.missed.length===0);
+  slime.energy=1.3;slime.mood="happy";slime.moodUntil=last+4;splash(18);
+  if(pct>=0.6)beep([523,659,784,1047],0.14);
+  show("end");rail();
+}
+function reset(){S.playing=false;S.round=[];S.results=[];S.right=0;S.wrong=0;S.streak=0;slime.mix=[];slime.target=0.15;$("quitBtn").classList.add("hide");show("setup");rail();}
+
+$("startBtn").addEventListener("click",()=>start());
+$("nextBtn").addEventListener("click",next);
+$("againBtn").addEventListener("click",reset);
+$("quitBtn").addEventListener("click",reset);
+$("retryBtn").addEventListener("click",()=>start(S.missed.slice()));
+function soundLabel(){$("soundBtn").textContent="Sound: "+(S.sound?"on":"off");}
+$("soundBtn").addEventListener("click",()=>{S.sound=!S.sound;save("sound",S.sound);soundLabel();if(S.sound)beep([660],0.1);});
+document.addEventListener("keydown",ev=>{
+  if(!S.playing||ev.metaKey||ev.ctrlKey||ev.altKey)return;
+  const k=ev.key.toLowerCase();
+  const pos="1234".indexOf(k)>=0?"1234".indexOf(k):"abcd".indexOf(k);
+  if(!S.answered&&k.length===1&&pos>=0){const b=$("opts").children[pos];if(b){ev.preventDefault();b.click();}}
+});
+
+buildSetup();soundLabel();rail();fit();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
